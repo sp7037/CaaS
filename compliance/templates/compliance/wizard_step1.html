@@ -1,0 +1,70 @@
+{% extends "compliance/base.html" %}
+
+{% block title %}Start Case – Step 1 of 2 – CaaS{% endblock %}
+
+{% block header_title %}Start Your Case – Step {{ step }} of {{ total_steps }}{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <p class="wizard-step-label">Step {{ step }} of {{ total_steps }}: Institute</p>
+        <p style="margin-bottom: 1.5rem; color: #6b7280;">
+            Tell us about your institution. Choose institute mode, name, state, and case type. For hill states, select Hill or Non-hill.
+        </p>
+
+        <form method="post" action="{% url 'compliance:wizard_step1' %}">
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+                <ul class="errorlist" style="list-style: none; color: #dc2626; font-size: 0.875rem; margin-bottom: 1rem; padding: 0.75rem; background: #fef2f2; border-radius: 6px;">
+                    {% for err in form.non_field_errors %}<li>{{ err }}</li>{% endfor %}
+                </ul>
+            {% endif %}
+
+            <div class="form-group">
+                <label for="id_institute_mode">{{ form.institute_mode.label }} <span class="required">*</span></label>
+                {{ form.institute_mode }}
+                {% if form.institute_mode.errors %}
+                    <span class="errorlist">{{ form.institute_mode.errors.0 }}</span>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                <label for="id_institute_name">{{ form.institute_name.label }} <span class="required">*</span></label>
+                {{ form.institute_name }}
+                {% if form.institute_name.errors %}
+                    <span class="errorlist">{{ form.institute_name.errors.0 }}</span>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                <label for="id_state">{{ form.state.label }} <span class="required">*</span></label>
+                {{ form.state }}
+                {% if form.state.errors %}
+                    <span class="errorlist">{{ form.state.errors.0 }}</span>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                <label for="id_institute_type">{{ form.institute_type.label }} <span class="required">*</span></label>
+                {{ form.institute_type }}
+                {% if form.institute_type.errors %}
+                    <span class="errorlist">{{ form.institute_type.errors.0 }}</span>
+                {% endif %}
+            </div>
+
+            <div class="form-group">
+                <label for="id_hill_status">{{ form.hill_status.label }}{% if form.fields.hill_status.required %} <span class="required">*</span>{% endif %}</label>
+                {{ form.hill_status }}
+                {% if form.hill_status.help_text %}
+                    <p class="help-text">{{ form.hill_status.help_text }}</p>
+                {% endif %}
+                {% if form.hill_status.errors %}
+                    <span class="errorlist">{{ form.hill_status.errors.0 }}</span>
+                {% endif %}
+            </div>
+
+            <div style="margin-top: 2rem;">
+                <button type="submit" class="btn" style="width: 100%; padding: 1rem; font-size: 1.1rem;">Next: Confirm →</button>
+            </div>
+        </form>
+    </div>
+{% endblock %}

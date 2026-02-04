@@ -1,0 +1,89 @@
+{% extends "compliance/base.html" %}
+
+{% block title %}Start Your Compliance Case - CaaS{% endblock %}
+
+{% block header_title %}Start Your Compliance Case{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <p style="margin-bottom: 1.5rem; color: #6b7280;">
+            {% if client_case %}
+                Add a new institution to your case: <strong>{{ client_case.title }}</strong>
+            {% else %}
+                Create a new compliance case and provide basic information about your institution to begin the compliance process. 
+                You'll then be guided through the required steps.
+            {% endif %}
+        </p>
+
+        <form method="post" action="{% url 'compliance:wizard_start' %}{% if client_case %}?client_case_id={{ client_case.id }}{% endif %}">
+            {% csrf_token %}
+            
+            {% if errors %}
+                <ul class="errorlist" style="list-style: none; color: #dc2626; font-size: 0.875rem; margin-bottom: 1rem; padding: 0.75rem; background: #fef2f2; border-radius: 6px; border: 1px solid #fecaca;">
+                    {% for err in errors %}<li>{{ err }}</li>{% endfor %}
+                </ul>
+            {% endif %}
+
+            <div class="form-group">
+                <label for="id_case_stage">Case Stage <span class="required">*</span></label>
+                <select name="case_stage" id="id_case_stage" required>
+                    <option value="">-- Select --</option>
+                    <option value="NEW_INSTITUTION" {% if case_stage == 'NEW_INSTITUTION' %}selected{% endif %}>New Institution</option>
+                    <option value="EXISTING_INSTITUTION" {% if case_stage == 'EXISTING_INSTITUTION' %}selected{% endif %}>Existing Institution</option>
+                    <option value="FUTURE_PLANNING" {% if case_stage == 'FUTURE_PLANNING' %}selected{% endif %}>Future Planning</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="id_institute_type">Institute Type <span class="required">*</span></label>
+                <select name="institute_type" id="id_institute_type" required>
+                    <option value="">-- Select --</option>
+                    {% for it in institute_types %}
+                        <option value="{{ it.id }}" {% if selected_institute_type_id == it.id %}selected{% endif %}>
+                            {{ it.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="id_state">State <span class="required">*</span></label>
+                <select name="state" id="id_state" required>
+                    <option value="">-- Select --</option>
+                    {% for state in states %}
+                        <option value="{{ state.id }}" {% if selected_state_id == state.id %}selected{% endif %}>
+                            {{ state.name }} ({{ state.code }})
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="id_is_hill_area">Is your institution in a hill area? <span class="required">*</span></label>
+                <select name="is_hill_area" id="id_is_hill_area" required>
+                    <option value="">-- Select --</option>
+                    <option value="Yes" {% if is_hill_area == 'Yes' %}selected{% endif %}>Yes</option>
+                    <option value="No" {% if is_hill_area == 'No' %}selected{% endif %}>No</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label for="id_institution_name">Institution Name <span class="required">*</span></label>
+                <input type="text" name="institution_name" id="id_institution_name" required
+                       value="{{ institution_name }}" placeholder="e.g. ABC School, XYZ College"
+                       autocomplete="organization">
+            </div>
+
+            <div class="form-group">
+                <label for="id_district">District <span class="required">*</span></label>
+                <input type="text" name="district" id="id_district" required
+                       value="{{ district }}" placeholder="e.g. Mumbai, Bangalore"
+                       autocomplete="address-level2">
+            </div>
+
+            <div style="margin-top: 2rem;">
+                <button type="submit" class="btn" style="width: 100%;">Proceed to Compliance Steps</button>
+            </div>
+        </form>
+    </div>
+{% endblock %}

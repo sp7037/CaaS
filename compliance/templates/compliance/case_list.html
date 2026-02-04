@@ -1,0 +1,238 @@
+{% extends "compliance/base.html" %}
+
+{% block title %}My Cases - CaaS{% endblock %}
+
+{% block header_title %}My Cases{% endblock %}
+
+{% block extra_css %}
+<style>
+    .case-switcher {
+        position: relative;
+        display: inline-block;
+    }
+    .case-switcher-btn {
+        padding: 0.5rem 1rem;
+        background: rgba(255,255,255,0.2);
+        color: white;
+        border: 1px solid rgba(255,255,255,0.3);
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 0.875rem;
+    }
+    .case-switcher-dropdown {
+        display: none;
+        position: absolute;
+        top: 100%;
+        right: 0;
+        margin-top: 0.5rem;
+        background: white;
+        border-radius: 6px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        min-width: 250px;
+        z-index: 1000;
+        max-height: 400px;
+        overflow-y: auto;
+    }
+    .case-switcher-dropdown.show {
+        display: block;
+    }
+    .case-switcher-item {
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid #e5e7eb;
+        cursor: pointer;
+        color: #333;
+        text-decoration: none;
+        display: block;
+    }
+    .case-switcher-item:hover {
+        background: #f9fafb;
+    }
+    .case-switcher-item.active {
+        background: #eff6ff;
+        font-weight: 500;
+    }
+    .case-switcher-item:last-child {
+        border-bottom: none;
+    }
+    .filters {
+        display: flex;
+        gap: 0.5rem;
+        margin-bottom: 1rem;
+        flex-wrap: wrap;
+    }
+    .filter-btn {
+        padding: 0.5rem 1rem;
+        background: white;
+        border: 1px solid #d1d5db;
+        border-radius: 6px;
+        text-decoration: none;
+        color: #374151;
+        font-size: 0.875rem;
+    }
+    .filter-btn.active {
+        background: #2563eb;
+        color: white;
+        border-color: #2563eb;
+    }
+    .filter-btn:hover {
+        background: #f3f4f6;
+    }
+    .filter-btn.active:hover {
+        background: #1d4ed8;
+    }
+    .case-row {
+        cursor: pointer;
+        transition: background 0.15s;
+    }
+    .case-row:hover {
+        background: #f0f9ff;
+    }
+    .case-row .btn-link {
+        background: transparent;
+        color: #2563eb;
+        padding: 0.5rem 1rem;
+        border: 1px solid #2563eb;
+        font-size: 0.875rem;
+    }
+    .case-row .btn-link:hover {
+        background: #2563eb;
+        color: white;
+    }
+    .progress-fill-zero {
+        background: #9ca3af;
+    }
+    .dashboard-footer {
+        margin-top: 2rem;
+        padding: 1.5rem 0;
+        border-top: 1px solid #e5e7eb;
+        text-align: center;
+        color: #6b7280;
+        font-size: 0.875rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; gap: 1rem;">
+            <h2 style="margin: 0;">Your Compliance Cases</h2>
+            <div style="display: flex; gap: 0.5rem; align-items: center;">
+                {% if selected_case %}
+                <div class="case-switcher">
+                    <button class="case-switcher-btn" onclick="toggleCaseSwitcher(); event.stopPropagation();">
+                        {{ selected_case.title|default:selected_case.institute_name|default:"New Institute"|truncatewords:5 }} ▼
+                    </button>
+                    <div class="case-switcher-dropdown" id="caseSwitcher">
+                        {% for client_case in client_cases|slice:":5" %}
+                        <a href="{% url 'compliance:client_case_select' client_case.id %}" 
+                           class="case-switcher-item {% if client_case.id == selected_case.id %}active{% endif %}">
+                            <div style="font-weight: 500;">{{ client_case.title|default:client_case.institute_name|default:"New Institute" }}</div>
+                            <div style="font-size: 0.75rem; color: #6b7280; margin-top: 0.25rem;">
+                                {{ client_case.get_status_display }} • {{ client_case.progress }}% Complete
+                            </div>
+                        </a>
+                        {% endfor %}
+                        {% if client_cases|length > 5 %}
+                        <a href="{% url 'compliance:case_list' %}" class="case-switcher-item" style="text-align: center; font-weight: 500;">
+                            View All Cases →
+                        </a>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endif %}
+                <a href="{% url 'compliance:wizard_start' %}" class="btn">+ Add Institute</a>
+            </div>
+        </div>
+        
+        <!-- Filters -->
+        <div class="filters">
+            <a href="{% url 'compliance:case_list' %}" 
+               class="filter-btn {% if not status_filter %}active{% endif %}">All</a>
+            <a href="{% url 'compliance:case_list' %}?status=ACTIVE" 
+               class="filter-btn {% if status_filter == 'ACTIVE' %}active{% endif %}">Active</a>
+            <a href="{% url 'compliance:case_list' %}?status=WAITING_CLIENT" 
+               class="filter-btn {% if status_filter == 'WAITING_CLIENT' %}active{% endif %}">Waiting Client</a>
+            <a href="{% url 'compliance:case_list' %}?status=WAITING_ADMIN" 
+               class="filter-btn {% if status_filter == 'WAITING_ADMIN' %}active{% endif %}">Waiting Admin</a>
+            <a href="{% url 'compliance:case_list' %}?status=COMPLETED" 
+               class="filter-btn {% if status_filter == 'COMPLETED' %}active{% endif %}">Completed</a>
+            <a href="{% url 'compliance:case_list' %}?status=ON_HOLD" 
+               class="filter-btn {% if status_filter == 'ON_HOLD' %}active{% endif %}">On Hold</a>
+        </div>
+        
+        {% if client_cases %}
+            {% for client_case in client_cases %}
+                {% if client_case.missing_fields %}
+                <div class="card" style="background: #fef3c7; border: 1px solid #f59e0b; margin-bottom: 1rem;">
+                    <p style="margin: 0 0 0.75rem 0; font-weight: 500;">Complete your setup: {% if "institute_name" in client_case.missing_fields %}Institute name{% endif %}{% if "institute_mode" in client_case.missing_fields %}{% if "institute_name" in client_case.missing_fields %}, {% endif %}Institute mode{% endif %}{% if "case_type" in client_case.missing_fields %}{% if "institute_name" in client_case.missing_fields or "institute_mode" in client_case.missing_fields %}, {% endif %}Case type{% endif %}{% if "state" in client_case.missing_fields %}{% if client_case.missing_fields|length > 1 %}, {% endif %}State{% endif %}{% if "hill_status" in client_case.missing_fields %}{% if client_case.missing_fields|length > 1 %}, {% endif %}Hill status{% endif %} missing. It takes 2–3 minutes.</p>
+                    <a href="{% url 'compliance:wizard_continue' client_case.id %}" class="btn">Continue Setup</a>
+                </div>
+                {% elif client_case.has_mandatory_complete and client_case.has_cases and client_case.status == 'ACTIVE' and client_case.progress < 100 %}
+                <div class="card" style="background: #dbeafe; border: 1px solid #2563eb; margin-bottom: 1rem;">
+                    <p style="margin: 0 0 0.75rem 0; font-weight: 500;">Continue filling compliance blocks for this case.</p>
+                    <a href="{% url 'compliance:client_case_detail' client_case.id %}" class="btn">Continue Compliance</a>
+                </div>
+                {% endif %}
+                <div class="list-item case-row" onclick="window.location.href='{% url 'compliance:client_case_detail' client_case.id %}';" onkeydown="if(event.key==='Enter') window.location.href='{% url 'compliance:client_case_detail' client_case.id %}';" role="button" tabindex="0">
+                    <div style="display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 1rem;">
+                        <div style="flex: 1; min-width: 200px;">
+                            <h3 style="margin-bottom: 0.5rem;">
+                                <span style="color: #2563eb; font-weight: 600;">
+                                    {{ client_case.title|default:client_case.institute_name|default:"New Institute" }}
+                                </span>
+                            </h3>
+                            <p class="text-muted">
+                                {% if client_case.institute_type %}{{ client_case.institute_type.name }}{% else %}{{ client_case.get_case_type_display }}{% endif %} •
+                                {{ client_case.get_status_display }}
+                            </p>
+                            <p class="text-muted" style="margin-top: 0.25rem;">
+                                Created: {{ client_case.created_at|date:"M d, Y" }} • 
+                                Last activity: {{ client_case.last_activity_at|date:"M d, Y" }}
+                            </p>
+                            {% if client_case.description %}
+                            <p class="text-muted" style="margin-top: 0.5rem; font-size: 0.875rem;">
+                                {{ client_case.description|truncatewords:20 }}
+                            </p>
+                            {% endif %}
+                        </div>
+                        <div style="min-width: 150px; display: flex; flex-direction: column; align-items: flex-end; gap: 0.5rem;">
+                            <div class="progress-bar">
+                                <div class="progress-fill {% if client_case.progress == 0 %}progress-fill-zero{% endif %}" style="width: {{ client_case.progress }}%;"></div>
+                            </div>
+                            <p class="progress-text">{{ client_case.progress }}% Complete</p>
+                            <span class="badge {% if client_case.status == 'COMPLETED' %}badge-success{% elif client_case.status == 'WAITING_ADMIN' %}badge-info{% elif client_case.status == 'ACTIVE' %}badge-warning{% elif client_case.status == 'ON_HOLD' %}badge-info{% else %}badge-secondary{% endif %}">
+                                {{ client_case.get_status_display }}
+                            </span>
+                            <a href="{% url 'compliance:client_case_detail' client_case.id %}" class="btn btn-link" onclick="event.stopPropagation();" style="margin-top: 0.25rem;">Open case</a>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        {% else %}
+            <p class="text-muted">No cases found. <a href="{% url 'compliance:wizard_start' %}">Add an institute</a> to get started.</p>
+        {% endif %}
+        
+        <footer class="dashboard-footer">
+            <p style="margin: 0;">CaaS – Compliance as a Service</p>
+            <p style="margin: 0.5rem 0 0 0;">Need help? Complete your case setup or submit compliances for further assistance.</p>
+        </footer>
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function toggleCaseSwitcher() {
+        const dropdown = document.getElementById('caseSwitcher');
+        dropdown.classList.toggle('show');
+    }
+    
+    // Close dropdown when clicking outside
+    document.addEventListener('click', function(event) {
+        const switcher = document.querySelector('.case-switcher');
+        const dropdown = document.getElementById('caseSwitcher');
+        if (switcher && !switcher.contains(event.target) && dropdown) {
+            dropdown.classList.remove('show');
+        }
+    });
+</script>
+{% endblock %}

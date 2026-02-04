@@ -1,0 +1,41 @@
+{% extends "compliance/base.html" %}
+
+{% block title %}Request Free Call Back – CaaS{% endblock %}
+
+{% block header_title %}Request Free Call Back{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <p style="margin-bottom: 1rem; color: #6b7280;">
+            You requested a call back for <strong>{{ case_type_display }}</strong> in <strong>{{ state_display }}</strong>: <strong>{{ client_case.institute_name }}</strong>.
+        </p>
+        <p style="margin-bottom: 1.5rem; color: #374151; font-weight: 500;">
+            Please enter your 10-digit mobile number so we can reach you. Without it we cannot arrange a call back.
+        </p>
+
+        <form method="post" action="{% url 'compliance:wizard_callback_form' %}">
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+                <ul class="errorlist" style="list-style: none; color: #dc2626; font-size: 0.875rem; margin-bottom: 1rem; padding: 0.75rem; background: #fef2f2; border-radius: 6px;">
+                    {% for err in form.non_field_errors %}<li>{{ err }}</li>{% endfor %}
+                </ul>
+            {% endif %}
+
+            <div class="form-group">
+                <label for="id_phone">{{ form.phone.label }} <span class="required">*</span></label>
+                {{ form.phone }}
+                {% if form.phone.help_text %}
+                    <p class="help-text">{{ form.phone.help_text }}</p>
+                {% endif %}
+                {% if form.phone.errors %}
+                    <span class="errorlist">{{ form.phone.errors.0 }}</span>
+                {% endif %}
+            </div>
+
+            <div style="margin-top: 1.5rem; display: flex; gap: 1rem; flex-wrap: wrap;">
+                <a href="{% url 'compliance:wizard_step2' %}" class="btn btn-secondary" style="display: inline-block;">← Back</a>
+                <button type="submit" class="btn" style="padding: 0.75rem 1.5rem;">Submit & Request Call Back</button>
+            </div>
+        </form>
+    </div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "compliance/base.html" %}
+
+{% block title %}Start Case – Step 2 of 2 – CaaS{% endblock %}
+
+{% block header_title %}Start Your Case – Step {{ step }} of {{ total_steps }}{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <p class="wizard-step-label">Step {{ step }} of {{ total_steps }}: Confirm</p>
+        <p style="margin-bottom: 1.5rem; color: #6b7280;">
+            Would you like to know compliances for <strong>{{ case_type_display }}</strong> in <strong>{{ state_display }}</strong> as <strong>{{ institute_mode_display }}</strong> institute: <strong>{{ client_case.institute_name }}</strong>?
+        </p>
+
+        <form method="post" action="{% url 'compliance:wizard_step2' %}">
+            {% csrf_token %}
+            <div style="display: flex; flex-direction: column; gap: 1rem; margin-top: 2rem;">
+                <button type="submit" name="action" value="compliances" class="btn" style="width: 100%; padding: 1.25rem; font-size: 1.1rem;">
+                    ✅ Show Me Compliances
+                </button>
+                <a href="{% url 'compliance:wizard_callback_form' %}" class="btn btn-secondary" style="width: 100%; padding: 1rem; font-size: 1rem; text-align: center; box-sizing: border-box;">
+                    📞 Request Free Call Back
+                </a>
+            </div>
+        </form>
+
+        <div style="margin-top: 1.5rem;">
+            <a href="{% url 'compliance:wizard_step1' %}" class="btn btn-secondary" style="display: inline-block;">← Back</a>
+        </div>
+    </div>
+{% endblock %}

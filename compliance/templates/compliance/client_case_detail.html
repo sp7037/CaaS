@@ -1,0 +1,401 @@
+{% extends "compliance/base.html" %}
+
+{% block title %}{{ client_case.title|default:client_case.institute_name|default:"Case" }} - Case Details{% endblock %}
+
+{% block header_title %}
+<div style="display: flex; justify-content: space-between; align-items: center; width: 100%;">
+    <span>{{ client_case.title|default:client_case.institute_name|default:"Case" }}</span>
+    <div style="display: flex; gap: 0.5rem; align-items: center;">
+        <div class="case-switcher">
+            <button class="case-switcher-btn" onclick="toggleCaseSwitcher()">
+                Switch Case ▼
+            </button>
+            <div class="case-switcher-dropdown" id="caseSwitcher">
+                {% for cc in all_client_cases %}
+                <a href="{% url 'compliance:client_case_select' cc.id %}" 
+                   class="case-switcher-item {% if cc.id == client_case.id %}active{% endif %}">
+                    <div style="font-weight: 500;">{{ cc.title }}</div>
+                    <div style="font-size: 0.75rem; color: #6b7280; margin-top: 0.25rem;">
+                        {{ cc.get_status_display }} • {{ cc.progress_percent }}% Complete
+                    </div>
+                </a>
+                {% endfor %}
+                <a href="{% url 'compliance:case_list' %}" class="case-switcher-item" style="text-align: center; font-weight: 500; border-top: 2px solid #e5e7eb; padding-top: 1rem; margin-top: 0.5rem;">
+                    View All Cases →
+                </a>
+            </div>
+        </div>
+        <a href="{% url 'compliance:wizard_start' %}" style="background: rgba(255,255,255,0.2); color: white; padding: 0.5rem 1rem; border-radius: 6px; text-decoration: none; font-size: 0.875rem; border: 1px solid rgba(255,255,255,0.3);">+ Add Institute</a>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .case-switcher {
+        position: relative;
+        display: inline-block;
+    }
+    .case-switcher-btn {
+        padding: 0.5rem 1rem;
+        background: rgba(255,255,255,0.2);
+        color: white;
+        border: 1px solid rgba(255,255,255,0.3);
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 0.875rem;
+    }
+    .case-switcher-dropdown {
+        display: none;
+        position: absolute;
+        top: 100%;
+        right: 0;
+        margin-top: 0.5rem;
+        background: white;
+        border-radius: 6px;
+        box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        min-width: 250px;
+        z-index: 1000;
+        max-height: 400px;
+        overflow-y: auto;
+    }
+    .case-switcher-dropdown.show {
+        display: block;
+    }
+    .case-switcher-item {
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid #e5e7eb;
+        cursor: pointer;
+        color: #333;
+        text-decoration: none;
+        display: block;
+    }
+    .case-switcher-item:hover {
+        background: #f9fafb;
+    }
+    .case-switcher-item.active {
+        background: #eff6ff;
+        font-weight: 500;
+    }
+    .case-switcher-item:last-child {
+        border-bottom: none;
+    }
+    .tabs {
+        display: flex;
+        gap: 0.5rem;
+        margin-bottom: 1.5rem;
+        border-bottom: 2px solid #e5e7eb;
+    }
+    .tab {
+        padding: 0.75rem 1.5rem;
+        background: none;
+        border: none;
+        border-bottom: 2px solid transparent;
+        cursor: pointer;
+        color: #6b7280;
+        font-size: 0.875rem;
+        font-weight: 500;
+        margin-bottom: -2px;
+    }
+    .tab.active {
+        color: #2563eb;
+        border-bottom-color: #2563eb;
+    }
+    .tab-content {
+        display: none;
+    }
+    .tab-content.active {
+        display: block;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+    <!-- Persistent CTA: Complete compliances to get further assistance (until 100% complete) -->
+    {% if show_complete_compliances_cta %}
+    <div class="card" style="background: #eff6ff; border: 1px solid #2563eb; margin-bottom: 1rem;">
+        <p style="margin: 0 0 0.75rem 0; font-weight: 500;">Complete the compliances to get further assistance. Your progress: {{ overall_progress }}% ({{ total_submitted }} / {{ total_items }} items).</p>
+        {% if first_block_id %}
+        <a href="{% url 'compliance:compliance_block' client_case.id first_block_id %}" class="btn" style="display: inline-block;">Complete compliances</a>
+        {% else %}
+        <button type="button" class="btn" onclick="showTab('compliance');">Complete compliances</button>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    <!-- Case Info -->
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
+            <div>
+                <h2 style="margin-bottom: 0.5rem;">{{ client_case.title|default:client_case.institute_name|default:"Case" }}</h2>
+                <p class="text-muted">
+                    {% if case_type_display %}{{ case_type_display }}{% else %}{{ client_case.get_case_type_display }}{% endif %} • 
+                    {{ client_case.get_status_display }}
+                </p>
+                {% if client_case.description %}
+                <p class="text-muted" style="margin-top: 0.5rem;">{{ client_case.description }}</p>
+                {% endif %}
+            </div>
+            <span class="badge {% if client_case.status == 'COMPLETED' %}badge-success{% elif client_case.status == 'WAITING_ADMIN' %}badge-info{% elif client_case.status == 'ACTIVE' %}badge-warning{% else %}badge-secondary{% endif %}">
+                {{ client_case.get_status_display }}
+            </span>
+        </div>
+
+        <!-- Overall Progress -->
+        <div style="margin-top: 1.5rem;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                <span style="font-weight: 500;">Overall Progress</span>
+                <span class="text-muted">{{ total_submitted }} / {{ total_items }} items</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" style="width: {{ overall_progress }}%;"></div>
+            </div>
+            <p class="progress-text">{{ overall_progress }}% Complete</p>
+        </div>
+
+        <!-- Compliance Health (only after user has submitted at least one compliance item) -->
+        {% if compliance_health and total_submitted > 0 %}
+        <div class="compliance-health-panel" style="margin-top: 1.5rem; padding: 1rem; background: #f9fafb; border-radius: 8px; border: 1px solid #e5e7eb;">
+            <h3 style="font-size: 1rem; margin-bottom: 0.75rem;">Compliance Health</h3>
+            <div style="display: flex; flex-wrap: wrap; gap: 1rem;">
+                <span style="color: #166534;">✅ Passed: {{ compliance_health.pass|default:0 }}</span>
+                <span style="color: #92400e;">⚠️ Attention: {{ compliance_health.warn|default:0 }}</span>
+                <span style="color: #991b1b;">❌ Failed: {{ compliance_health.fail|default:0 }}</span>
+            </div>
+            {% if compliance_health.warn|default:0 > 0 or compliance_health.fail|default:0 > 0 %}
+            <p style="margin-top: 0.75rem; font-size: 0.875rem; color: #92400e;">Some items don't meet requirements. You can continue, but please contact admin for guidance.</p>
+            {% if needs_attention_list %}
+            <ul style="margin-top: 0.5rem; font-size: 0.875rem; padding-left: 1.25rem;">
+                {% for item in needs_attention_list %}
+                <li>{{ item.block_name }}: {{ item.item_label }}{% if item.status == 'FAIL' %} (Non-compliant){% else %} (Needs attention){% endif %}</li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Tabs -->
+    <div class="card">
+        <div class="tabs">
+            <button class="tab active" onclick="showTab('overview')">Overview</button>
+            <button class="tab" onclick="showTab('compliance')">Compliance Steps</button>
+            <button class="tab" onclick="showTab('messages')">Messages</button>
+        </div>
+
+        <!-- Overview Tab -->
+        <div id="overview" class="tab-content active">
+            <h3 style="margin-bottom: 1rem;">Case Information</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+                <div>
+                    <p class="text-muted" style="font-size: 0.875rem; margin-bottom: 0.25rem;">Case Type</p>
+                    <p style="font-weight: 500;">{{ client_case.get_case_type_display }}</p>
+                </div>
+                <div>
+                    <p class="text-muted" style="font-size: 0.875rem; margin-bottom: 0.25rem;">Status</p>
+                    <p style="font-weight: 500;">{{ client_case.get_status_display }}</p>
+                </div>
+                <div>
+                    <p class="text-muted" style="font-size: 0.875rem; margin-bottom: 0.25rem;">Progress</p>
+                    <p style="font-weight: 500;">{{ overall_progress }}%</p>
+                </div>
+                <div>
+                    <p class="text-muted" style="font-size: 0.875rem; margin-bottom: 0.25rem;">Created</p>
+                    <p style="font-weight: 500;">{{ client_case.created_at|date:"M d, Y" }}</p>
+                </div>
+                <div>
+                    <p class="text-muted" style="font-size: 0.875rem; margin-bottom: 0.25rem;">Last Activity</p>
+                    <p style="font-weight: 500;">{{ client_case.last_activity_at|date:"M d, Y H:i" }}</p>
+                </div>
+            </div>
+            
+            {% if cases %}
+            <div style="margin-top: 2rem;">
+                <h3 style="margin-bottom: 1rem;">Institutions</h3>
+                {% for case in cases %}
+                <div class="list-item">
+                    <div>
+                        <h4 style="margin-bottom: 0.5rem;">{{ case.institution.name }}</h4>
+                        <p class="text-muted">
+                            {{ case.institution.institute_type.name }} • 
+                            {{ case.get_case_stage_display }} • 
+                            {{ case.institution.state.name }}, {{ case.institution.district }}
+                        </p>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div style="margin-top: 2rem;">
+                {% if show_submit_compliances_cta %}
+                <!-- Callback-only case: show wizard data and CTA to submit compliances -->
+                <div style="padding: 1.5rem; background: #eff6ff; border: 1px solid #2563eb; border-radius: 8px; margin-bottom: 1.5rem;">
+                    <h3 style="font-size: 1rem; margin-bottom: 1rem;">Your inquiry (from step 1)</h3>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+                        <div>
+                            <p class="text-muted" style="font-size: 0.875rem; margin-bottom: 0.25rem;">Institute Name</p>
+                            <p style="font-weight: 500;">{{ client_case.institute_name }}</p>
+                        </div>
+                        <div>
+                            <p class="text-muted" style="font-size: 0.875rem; margin-bottom: 0.25rem;">Institute Mode</p>
+                            <p style="font-weight: 500;">{{ institute_mode_display }}</p>
+                        </div>
+                        <div>
+                            <p class="text-muted" style="font-size: 0.875rem; margin-bottom: 0.25rem;">Case Type</p>
+                            <p style="font-weight: 500;">{{ case_type_display }}</p>
+                        </div>
+                        <div>
+                            <p class="text-muted" style="font-size: 0.875rem; margin-bottom: 0.25rem;">State</p>
+                            <p style="font-weight: 500;">{{ state_display }}</p>
+                        </div>
+                    </div>
+                    <p style="margin-bottom: 1rem; font-weight: 500;">You requested a call back. To get further assistance, please submit your compliance details below.</p>
+                    <form method="post" action="{% url 'compliance:client_case_detail' client_case.id %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="create_from_wizard">
+                        <button type="submit" class="btn" style="padding: 0.75rem 1.5rem;">Submit compliances for further assistance</button>
+                    </form>
+                </div>
+                {% else %}
+                <div style="padding: 2rem; text-align: center; background: #f9fafb; border-radius: 8px;">
+                    <p class="text-muted" style="margin-bottom: 1rem;">No institutions added yet.</p>
+                    <a href="{% url 'compliance:wizard_start' %}?client_case_id={{ client_case.id }}" class="btn">Add Institution</a>
+                </div>
+                {% endif %}
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Compliance Steps Tab -->
+        <div id="compliance" class="tab-content">
+            <h3 style="margin-bottom: 1.5rem;">Compliance Steps</h3>
+            
+            {% if blocks_with_status %}
+                {% for block_data in blocks_with_status %}
+                    <div class="list-item" {% if block_data.has_warn_fail %}style="border-left: 3px solid #f59e0b;"{% endif %}>
+                        <div style="display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 1rem;">
+                            <div style="flex: 1; min-width: 200px;">
+                                <h4 style="margin-bottom: 0.5rem;">
+                                    <a href="{% url 'compliance:compliance_block' client_case.id block_data.block.id %}" 
+                                       style="color: #2563eb; text-decoration: none;">
+                                        {{ block_data.block.name }}
+                                    </a>
+                                    {% if block_data.has_warn_fail %}<span style="font-size: 0.75rem; color: #92400e; margin-left: 0.5rem;">⚠️ Has items needing attention</span>{% endif %}
+                                </h4>
+                                {% if block_data.block.description %}
+                                    <p class="text-muted">{{ block_data.block.description }}</p>
+                                {% endif %}
+                            </div>
+                            <div style="min-width: 150px;">
+                                <div class="progress-bar">
+                                    <div class="progress-fill" style="width: {{ block_data.progress }}%;"></div>
+                                </div>
+                                <p class="progress-text">
+                                    {{ block_data.submitted_items }} / {{ block_data.total_items }} items
+                                </p>
+                                <a href="{% url 'compliance:compliance_block' client_case.id block_data.block.id %}" 
+                                   class="btn" style="margin-top: 0.5rem; display: inline-block; text-align: center; width: 100%;">
+                                    {% if block_data.submitted_items == block_data.total_items %}Review{% else %}Fill Details{% endif %}
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <p class="text-muted">No compliance blocks available. <a href="{% url 'compliance:wizard_start' %}?client_case_id={{ client_case.id }}">Add an institution</a> to get started.</p>
+            {% endif %}
+        </div>
+
+        <!-- Messages Tab -->
+        <div id="messages" class="tab-content">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                <h3 style="margin: 0;">Messages</h3>
+                {% if thread.status == 'RESOLVED' %}
+                    <span class="badge badge-success">Resolved</span>
+                {% else %}
+                    <span class="badge badge-warning">Open</span>
+                {% endif %}
+            </div>
+
+            <!-- Messages -->
+            <div style="max-height: 400px; overflow-y: auto; margin-bottom: 1.5rem; padding: 1rem; background: #f9fafb; border-radius: 8px;">
+                {% if thread_messages %}
+                    {% for message in thread_messages %}
+                        <div style="margin-bottom: 1rem; {% if message.sender_type == 'CLIENT' %}text-align: right;{% endif %}">
+                            <div style="display: inline-block; max-width: 75%; text-align: left; background: {% if message.sender_type == 'CLIENT' %}#2563eb{% else %}#ffffff{% endif %}; color: {% if message.sender_type == 'CLIENT' %}#ffffff{% else %}#1f2937{% endif %}; padding: 0.75rem 1rem; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
+                                <div style="font-size: 0.75rem; opacity: 0.8; margin-bottom: 0.5rem;">
+                                    {% if message.sender_type == 'CLIENT' %}You{% else %}Support Team{% endif %}
+                                </div>
+                                <div style="white-space: pre-wrap; word-wrap: break-word;">{{ message.message_text }}</div>
+                                {% if message.attachment %}
+                                    <div style="margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid rgba(255,255,255,0.2);">
+                                        <a href="{{ message.attachment.url }}" target="_blank" style="color: {% if message.sender_type == 'CLIENT' %}#ffffff{% else %}#2563eb{% endif %}; text-decoration: none; font-size: 0.875rem;">
+                                            📎 {{ message.attachment.name|slice:"30:" }}
+                                        </a>
+                                    </div>
+                                {% endif %}
+                                <div style="font-size: 0.75rem; opacity: 0.7; margin-top: 0.5rem;">
+                                    {{ message.created_at|date:"M d, Y H:i" }}
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <p class="text-muted" style="text-align: center; padding: 2rem;">No messages yet. Start the conversation below.</p>
+                {% endif %}
+            </div>
+
+            <!-- Message Form -->
+            <form method="post" enctype="multipart/form-data">
+                {% csrf_token %}
+                <div class="form-group">
+                    <label for="message_text">Your Message</label>
+                    <textarea name="message_text" id="message_text" required placeholder="Type your message here..." rows="3"></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="message_attachment">Attachment (Optional - PDF or Image, max 2MB)</label>
+                    <input type="file" name="message_attachment" id="message_attachment" accept=".pdf,.jpg,.jpeg,.png">
+                </div>
+                <button type="submit" class="btn" style="width: 100%;">Send Message</button>
+            </form>
+        </div>
+    </div>
+
+    <div style="margin-top: 1.5rem; display: flex; gap: 1rem; flex-wrap: wrap;">
+        <a href="{% url 'compliance:case_list' %}" class="btn btn-secondary">← Back to Dashboard</a>
+        <a href="{% url 'compliance:wizard_start' %}" class="btn">+ Add Institute</a>
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function showTab(tabName) {
+        // Hide all tabs
+        document.querySelectorAll('.tab-content').forEach(tab => {
+            tab.classList.remove('active');
+        });
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.classList.remove('active');
+        });
+        
+        // Show selected tab
+        document.getElementById(tabName).classList.add('active');
+        event.target.classList.add('active');
+    }
+    
+    function toggleCaseSwitcher() {
+        const dropdown = document.getElementById('caseSwitcher');
+        dropdown.classList.toggle('show');
+    }
+    
+    // Close dropdown when clicking outside
+    document.addEventListener('click', function(event) {
+        const switcher = document.querySelector('.case-switcher');
+        const dropdown = document.getElementById('caseSwitcher');
+        if (switcher && !switcher.contains(event.target) && dropdown) {
+            dropdown.classList.remove('show');
+        }
+    });
+</script>
+{% endblock %}

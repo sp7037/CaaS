@@ -1,0 +1,89 @@
+{% extends "compliance/base.html" %}
+
+{% block title %}Case Threads - Staff{% endblock %}
+
+{% block header_title %}Case Threads{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <h2 style="margin-bottom: 1.5rem;">All Case Threads</h2>
+
+        <!-- Filters -->
+        <form method="get" style="margin-bottom: 1.5rem; padding: 1rem; background: #f9fafb; border-radius: 8px;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem;">
+                <div class="form-group" style="margin: 0;">
+                    <label for="status" style="font-size: 0.875rem;">Status</label>
+                    <select name="status" id="status" style="width: 100%;">
+                        <option value="">All</option>
+                        <option value="OPEN" {% if status_filter == 'OPEN' %}selected{% endif %}>Open</option>
+                        <option value="RESOLVED" {% if status_filter == 'RESOLVED' %}selected{% endif %}>Resolved</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin: 0;">
+                    <label for="institute_type" style="font-size: 0.875rem;">Institute Type</label>
+                    <select name="institute_type" id="institute_type" style="width: 100%;">
+                        <option value="">All</option>
+                        {% for it in institute_types %}
+                            <option value="{{ it.id }}" {% if selected_institute_type_id == it.id %}selected{% endif %}>{{ it.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group" style="margin: 0;">
+                    <label for="state" style="font-size: 0.875rem;">State</label>
+                    <select name="state" id="state" style="width: 100%;">
+                        <option value="">All</option>
+                        {% for state in states %}
+                            <option value="{{ state.id }}" {% if selected_state_id == state.id %}selected{% endif %}>{{ state.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div style="display: flex; align-items: flex-end;">
+                    <button type="submit" class="btn" style="width: 100%;">Filter</button>
+                </div>
+            </div>
+        </form>
+
+        <!-- Thread List -->
+        {% if threads %}
+            {% for thread in threads %}
+                <div class="list-item" style="{% if thread.unread_for_admin > 0 %}background: #fef3c7; border-left: 4px solid #f59e0b;{% endif %}">
+                    <div style="display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 1rem;">
+                        <div style="flex: 1; min-width: 200px;">
+                            <h3 style="margin-bottom: 0.5rem;">
+                                <a href="{% url 'compliance:staff_thread_detail' thread.id %}" style="color: #2563eb; text-decoration: none;">
+                                    {{ thread.case.institution.name }}
+                                </a>
+                            </h3>
+                            <p class="text-muted">
+                                {{ thread.case.institution.institute_type.name }} • 
+                                {{ thread.case.institution.state.name }} • 
+                                {{ thread.case.get_case_stage_display }}
+                            </p>
+                            <p class="text-muted" style="margin-top: 0.25rem; font-size: 0.875rem;">
+                                Owner: {{ thread.case.owner.email }}
+                            </p>
+                        </div>
+                        <div style="min-width: 150px; text-align: right;">
+                            {% if thread.unread_for_admin > 0 %}
+                                <span class="badge badge-warning" style="margin-bottom: 0.5rem; display: inline-block;">
+                                    {{ thread.unread_for_admin }} unread
+                                </span>
+                            {% endif %}
+                            <span class="badge {% if thread.status == 'RESOLVED' %}badge-success{% else %}badge-warning{% endif %}">
+                                {{ thread.get_status_display }}
+                            </span>
+                            <p class="text-muted" style="margin-top: 0.5rem; font-size: 0.875rem;">
+                                Last: {{ thread.last_message_at|date:"M d, Y H:i" }}
+                            </p>
+                            <a href="{% url 'compliance:staff_thread_detail' thread.id %}" class="btn" style="margin-top: 0.5rem; display: inline-block; width: 100%;">
+                                View Thread
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        {% else %}
+            <p class="text-muted">No threads found.</p>
+        {% endif %}
+    </div>
+{% endblock %}

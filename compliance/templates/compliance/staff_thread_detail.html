@@ -1,0 +1,79 @@
+{% extends "compliance/base.html" %}
+
+{% block title %}Thread - {{ thread.case.institution.name }}{% endblock %}
+
+{% block header_title %}Case Thread{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <div style="margin-bottom: 1.5rem;">
+            <a href="{% url 'compliance:staff_thread_list' %}" class="btn btn-secondary" style="margin-bottom: 1rem;">← Back to Threads</a>
+            <h2 style="margin-bottom: 0.5rem;">{{ thread.case.institution.name }}</h2>
+            <p class="text-muted">
+                {{ thread.case.institution.institute_type.name }} • 
+                {{ thread.case.institution.state.name }} • 
+                {{ thread.case.get_case_stage_display }}
+            </p>
+            <p class="text-muted" style="margin-top: 0.25rem;">
+                Owner: {{ thread.case.owner.email }}
+            </p>
+        </div>
+
+        <!-- Status Toggle -->
+        <form method="post" style="margin-bottom: 1.5rem; padding: 1rem; background: #f9fafb; border-radius: 8px;">
+            {% csrf_token %}
+            <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+                <div>
+                    <label for="status" style="font-weight: 500; margin-right: 0.5rem;">Thread Status:</label>
+                    <select name="status" id="status" style="padding: 0.5rem; border-radius: 4px; border: 1px solid #d1d5db;">
+                        <option value="OPEN" {% if thread.status == 'OPEN' %}selected{% endif %}>Open</option>
+                        <option value="RESOLVED" {% if thread.status == 'RESOLVED' %}selected{% endif %}>Resolved</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-secondary">Update Status</button>
+            </div>
+        </form>
+
+        <!-- Messages -->
+        <div style="max-height: 500px; overflow-y: auto; margin-bottom: 1.5rem; padding: 1rem; background: #f9fafb; border-radius: 8px;">
+            {% if thread_messages %}
+                {% for message in thread_messages %}
+                    <div style="margin-bottom: 1rem; {% if message.sender_type == 'CLIENT' %}text-align: right;{% endif %}">
+                        <div style="display: inline-block; max-width: 75%; text-align: left; background: {% if message.sender_type == 'CLIENT' %}#2563eb{% else %}#ffffff{% endif %}; color: {% if message.sender_type == 'CLIENT' %}#ffffff{% else %}#1f2937{% endif %}; padding: 0.75rem 1rem; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
+                            <div style="font-size: 0.75rem; opacity: 0.8; margin-bottom: 0.5rem;">
+                                {% if message.sender_type == 'CLIENT' %}{{ message.thread.case.owner.email }}{% else %}Support Team{% endif %}
+                            </div>
+                            <div style="white-space: pre-wrap; word-wrap: break-word;">{{ message.message_text }}</div>
+                            {% if message.attachment %}
+                                <div style="margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid rgba(255,255,255,0.2);">
+                                    <a href="{{ message.attachment.url }}" target="_blank" style="color: {% if message.sender_type == 'CLIENT' %}#ffffff{% else %}#2563eb{% endif %}; text-decoration: none; font-size: 0.875rem;">
+                                        📎 {{ message.attachment.name|slice:"30:" }}
+                                    </a>
+                                </div>
+                            {% endif %}
+                            <div style="font-size: 0.75rem; opacity: 0.7; margin-top: 0.5rem;">
+                                {{ message.created_at|date:"M d, Y H:i" }}
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <p class="text-muted" style="text-align: center; padding: 2rem;">No messages yet.</p>
+            {% endif %}
+        </div>
+
+        <!-- Reply Form -->
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="form-group">
+                <label for="message_text">Your Reply</label>
+                <textarea name="message_text" id="message_text" required placeholder="Type your reply here..." rows="3"></textarea>
+            </div>
+            <div class="form-group">
+                <label for="message_attachment">Attachment (Optional - PDF or Image, max 2MB)</label>
+                <input type="file" name="message_attachment" id="message_attachment" accept=".pdf,.jpg,.jpeg,.png">
+            </div>
+            <button type="submit" class="btn" style="width: 100%;">Send Reply</button>
+        </form>
+    </div>
+{% endblock %}

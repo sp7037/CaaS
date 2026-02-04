@@ -1,0 +1,133 @@
+{% extends "compliance/base.html" %}
+
+{% block title %}{{ case.institution.name }} - Case Details{% endblock %}
+
+{% block header_title %}{{ case.institution.name }}{% endblock %}
+
+{% block content %}
+    <!-- Case Info -->
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem;">
+            <div>
+                <h2 style="margin-bottom: 0.5rem;">{{ case.get_case_stage_display }}</h2>
+                <p class="text-muted">
+                    {{ case.institution.institute_type.name }} • 
+                    {{ case.institution.state.name }} • 
+                    {{ case.institution.district }}
+                </p>
+            </div>
+            <span class="badge {% if case.status == 'CLOSED' %}badge-success{% elif case.status == 'UNDER_REVIEW' %}badge-info{% else %}badge-warning{% endif %}">
+                {{ case.get_status_display }}
+            </span>
+        </div>
+
+        <!-- Overall Progress -->
+        <div style="margin-top: 1.5rem;">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                <span style="font-weight: 500;">Overall Progress</span>
+                <span class="text-muted">{{ total_submitted }} / {{ total_items }} items</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" style="width: {{ overall_progress }}%;"></div>
+            </div>
+            <p class="progress-text">{{ overall_progress }}% Complete</p>
+        </div>
+    </div>
+
+    <!-- Compliance Blocks -->
+    <div class="card">
+        <h2 style="margin-bottom: 1.5rem;">Compliance Steps</h2>
+        
+        {% if blocks_with_status %}
+            {% for block_data in blocks_with_status %}
+                <div class="list-item">
+                    <div style="display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: 1rem;">
+                        <div style="flex: 1; min-width: 200px;">
+                            <h3 style="margin-bottom: 0.5rem;">
+                                <a href="{% url 'compliance:compliance_block' case.id block_data.block.id %}" 
+                                   style="color: #2563eb; text-decoration: none;">
+                                    {{ block_data.block.name }}
+                                </a>
+                            </h3>
+                            {% if block_data.block.description %}
+                                <p class="text-muted">{{ block_data.block.description }}</p>
+                            {% endif %}
+                        </div>
+                        <div style="min-width: 150px;">
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: {{ block_data.progress }}%;"></div>
+                            </div>
+                            <p class="progress-text">
+                                {{ block_data.submitted_items }} / {{ block_data.total_items }} items
+                            </p>
+                            <a href="{% url 'compliance:compliance_block' case.id block_data.block.id %}" 
+                               class="btn" style="margin-top: 0.5rem; display: inline-block; text-align: center; width: 100%;">
+                                {% if block_data.submitted_items == block_data.total_items %}Review{% else %}Fill Details{% endif %}
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        {% else %}
+            <p class="text-muted">No compliance blocks available for this case.</p>
+        {% endif %}
+    </div>
+
+    <!-- Threaded Conversation -->
+    <div class="card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+            <h2 style="margin: 0;">Messages</h2>
+            {% if thread.status == 'RESOLVED' %}
+                <span class="badge badge-success">Resolved</span>
+            {% else %}
+                <span class="badge badge-warning">Open</span>
+            {% endif %}
+        </div>
+
+        <!-- Messages -->
+        <div style="max-height: 400px; overflow-y: auto; margin-bottom: 1.5rem; padding: 1rem; background: #f9fafb; border-radius: 8px;">
+            {% if thread_messages %}
+                {% for message in thread_messages %}
+                    <div style="margin-bottom: 1rem; {% if message.sender_type == 'CLIENT' %}text-align: right;{% endif %}">
+                        <div style="display: inline-block; max-width: 75%; text-align: left; background: {% if message.sender_type == 'CLIENT' %}#2563eb{% else %}#ffffff{% endif %}; color: {% if message.sender_type == 'CLIENT' %}#ffffff{% else %}#1f2937{% endif %}; padding: 0.75rem 1rem; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
+                            <div style="font-size: 0.75rem; opacity: 0.8; margin-bottom: 0.5rem;">
+                                {% if message.sender_type == 'CLIENT' %}You{% else %}Support Team{% endif %}
+                            </div>
+                            <div style="white-space: pre-wrap; word-wrap: break-word;">{{ message.message_text }}</div>
+                            {% if message.attachment %}
+                                <div style="margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid rgba(255,255,255,0.2);">
+                                    <a href="{{ message.attachment.url }}" target="_blank" style="color: {% if message.sender_type == 'CLIENT' %}#ffffff{% else %}#2563eb{% endif %}; text-decoration: none; font-size: 0.875rem;">
+                                        📎 {{ message.attachment.name|slice:"30:" }}
+                                    </a>
+                                </div>
+                            {% endif %}
+                            <div style="font-size: 0.75rem; opacity: 0.7; margin-top: 0.5rem;">
+                                {{ message.created_at|date:"M d, Y H:i" }}
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <p class="text-muted" style="text-align: center; padding: 2rem;">No messages yet. Start the conversation below.</p>
+            {% endif %}
+        </div>
+
+        <!-- Message Form -->
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="form-group">
+                <label for="message_text">Your Message</label>
+                <textarea name="message_text" id="message_text" required placeholder="Type your message here..." rows="3"></textarea>
+            </div>
+            <div class="form-group">
+                <label for="message_attachment">Attachment (Optional - PDF or Image, max 2MB)</label>
+                <input type="file" name="message_attachment" id="message_attachment" accept=".pdf,.jpg,.jpeg,.png">
+            </div>
+            <button type="submit" class="btn" style="width: 100%;">Send Message</button>
+        </form>
+    </div>
+
+    <div style="margin-top: 1.5rem;">
+        <a href="{% url 'compliance:case_list' %}" class="btn btn-secondary">← Back to Cases</a>
+    </div>
+{% endblock %}

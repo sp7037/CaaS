@@ -1,0 +1,183 @@
+{% extends "compliance/base.html" %}
+
+{% block title %}{{ block.name }} - {{ client_case.title }}{% endblock %}
+
+{% block header_title %}{{ block.name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .badge-eval { padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.8125rem; font-weight: 500; }
+    .badge-eval-pass { background: #dcfce7; color: #166534; }
+    .badge-eval-warn { background: #fef3c7; color: #92400e; }
+    .badge-eval-fail { background: #fee2e2; color: #991b1b; }
+    .badge-eval-not_evaluated { background: #f3f4f6; color: #6b7280; }
+</style>
+{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <div style="margin-bottom: 1.5rem;">
+            <a href="{% url 'compliance:client_case_detail' client_case.id %}" class="btn btn-secondary" style="margin-bottom: 1rem;">← Back to Case</a>
+            {% if block.description %}
+                <p class="text-muted">{{ block.description }}</p>
+            {% endif %}
+        </div>
+
+        <form method="post" enctype="multipart/form-data">
+            {% csrf_token %}
+            
+            {% for item_data in items_with_responses %}
+                {% with item=item_data.item response=item_data.response %}
+                <div class="form-group" style="border-bottom: 1px solid #e5e7eb; padding-bottom: 1.5rem; margin-bottom: 1.5rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
+                        <label for="item_{{ item.id }}" style="margin-bottom: 0;">
+                            {{ item.label }}
+                            {% if item.is_mandatory %}<span class="required">*</span>{% endif %}
+                            {% if item.unit %}<span class="text-muted">({{ item.unit }})</span>{% endif %}
+                        </label>
+                        {% if response %}
+                        <span class="badge badge-eval badge-eval-{{ response.evaluation_status|default:'NOT_EVALUATED'|lower }}">
+                            {% if response.evaluation_status == 'PASS' %}✅ Compliant
+                            {% elif response.evaluation_status == 'WARN' %}⚠️ Needs attention
+                            {% elif response.evaluation_status == 'FAIL' %}❌ Non-compliant
+                            {% else %}Not evaluated{% endif %}
+                        </span>
+                        {% endif %}
+                    </div>
+                    
+                    {% if item.help_text %}
+                        <p class="help-text">{{ item.help_text }}</p>
+                    {% endif %}
+
+                    {% if item.input_type == 'number' %}
+                        <input 
+                            type="number" 
+                            name="item_{{ item.id }}" 
+                            id="item_{{ item.id }}"
+                            step="0.01"
+                            {% if item.min_value %}min="{{ item.min_value }}"{% endif %}
+                            {% if item.max_value %}max="{{ item.max_value }}"{% endif %}
+                            value="{% if response and response.value_number %}{{ response.value_number }}{% endif %}"
+                            {% if item.is_mandatory %}required{% endif %}
+                        >
+                    
+                    {% elif item.input_type == 'yes_no' %}
+                        <select name="item_{{ item.id }}" id="item_{{ item.id }}" {% if item.is_mandatory %}required{% endif %}>
+                            <option value="">-- Select --</option>
+                            <option value="Yes" {% if response and response.value_choice == 'Yes' %}selected{% endif %}>Yes</option>
+                            <option value="No" {% if response and response.value_choice == 'No' %}selected{% endif %}>No</option>
+                        </select>
+                    
+                    {% elif item.input_type == 'text' %}
+                        <textarea 
+                            name="item_{{ item.id }}" 
+                            id="item_{{ item.id }}"
+                            {% if item.is_mandatory %}required{% endif %}
+                        >{% if response %}{{ response.value_text }}{% endif %}</textarea>
+                    
+                    {% elif item.input_type == 'choice' %}
+                        <input 
+                            type="text" 
+                            name="item_{{ item.id }}" 
+                            id="item_{{ item.id }}"
+                            value="{% if response %}{{ response.value_choice }}{% endif %}"
+                            {% if item.is_mandatory %}required{% endif %}
+                            placeholder="Enter your choice"
+                        >
+                    
+                    {% elif item.input_type == 'file' %}
+                        <div>
+                            {% if response and response.uploaded_file %}
+                                <p class="text-muted" style="margin-bottom: 0.5rem;">
+                                    Current file: 
+                                    <a href="{{ response.uploaded_file.url }}" target="_blank">
+                                        {{ response.uploaded_file.name|slice:"20:" }}
+                                    </a>
+                                </p>
+                            {% endif %}
+                            <input 
+                                type="file" 
+                                name="item_{{ item.id }}" 
+                                id="item_{{ item.id }}"
+                                accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                                {% if item.is_mandatory and not response %}required{% endif %}
+                            >
+                        </div>
+                    {% endif %}
+
+                    {% if response %}
+                        <p class="text-muted" style="margin-top: 0.5rem; font-size: 0.875rem;">
+                            Status: <span class="badge {% if response.status == 'SUBMITTED' %}badge-success{% elif response.status == 'UNDER_REVIEW' %}badge-info{% elif response.status == 'NEEDS_CLARIFICATION' %}badge-warning{% else %}badge-secondary{% endif %}">
+                                {{ response.get_status_display }}
+                            </span>
+                        </p>
+                        {% if response.evaluation_message %}
+                        <p class="eval-message" style="margin-top: 0.5rem; font-size: 0.875rem; color: #4b5563;">{{ response.evaluation_message }}</p>
+                        {% endif %}
+                        {% if response.required_snapshot %}
+                        <p class="required-snapshot" style="margin-top: 0.25rem; font-size: 0.8125rem; color: #6b7280;">
+                            {% if response.required_snapshot.required_min and response.required_snapshot.operator == 'GTE' %}Required: ≥ {{ response.required_snapshot.required_min }}{% if item.unit %} {{ item.unit }}{% endif %}
+                            {% elif response.required_snapshot.required_max and response.required_snapshot.operator == 'LTE' %}Required: ≤ {{ response.required_snapshot.required_max }}{% if item.unit %} {{ item.unit }}{% endif %}
+                            {% elif response.required_snapshot.required_min and response.required_snapshot.required_max and response.required_snapshot.operator == 'BETWEEN' %}Required: {{ response.required_snapshot.required_min }} – {{ response.required_snapshot.required_max }}{% if item.unit %} {{ item.unit }}{% endif %}
+                            {% else %}Requirement applied.{% endif %}
+                        </p>
+                        {% endif %}
+                        {% if response.required_snapshot and response.required_snapshot.reference %}
+                        <p class="eval-reference" style="margin-top: 0.25rem; font-size: 0.75rem;">Reference: {% if "http" in response.required_snapshot.reference %}<a href="{{ response.required_snapshot.reference }}" target="_blank" rel="noopener">{{ response.required_snapshot.reference }}</a>{% else %}{{ response.required_snapshot.reference }}{% endif %}</p>
+                        {% endif %}
+                    {% endif %}
+
+                    {# Optional PDF attachments for all items #}
+                    <div style="margin-top: 1rem; padding-top: 1rem; border-top: 1px solid #f3f4f6;">
+                        <label for="attachments_{{ item.id }}" style="font-size: 0.875rem; color: #6b7280; display: block; margin-bottom: 0.5rem;">
+                            Upload supporting documents (PDF, max 2MB each) — optional
+                        </label>
+                        <input 
+                            type="file" 
+                            name="attachments_{{ item.id }}" 
+                            id="attachments_{{ item.id }}"
+                            multiple
+                            accept="application/pdf"
+                            style="font-size: 0.875rem;"
+                        >
+                        
+                        {# Show existing attachments #}
+                        {% if item_data.attachments %}
+                            <div style="margin-top: 1rem;">
+                                <p style="font-size: 0.875rem; color: #6b7280; margin-bottom: 0.5rem;">Existing attachments:</p>
+                                <ul style="list-style: none; padding: 0; margin: 0;">
+                                    {% for attachment in item_data.attachments %}
+                                        <li style="display: flex; justify-content: space-between; align-items: center; padding: 0.5rem; background: #f9fafb; border-radius: 4px; margin-bottom: 0.5rem;">
+                                            <div style="flex: 1;">
+                                                <a href="{{ attachment.file.url }}" target="_blank" style="color: #2563eb; text-decoration: none; font-size: 0.875rem;">
+                                                    {{ attachment.original_name }}
+                                                </a>
+                                                <span style="color: #6b7280; font-size: 0.75rem; margin-left: 0.5rem;">
+                                                    ({{ attachment.file_size|filesizeformat }})
+                                                </span>
+                                            </div>
+                                            <a href="{% url 'compliance:attachment_delete' attachment.id %}" 
+                                               onclick="return confirm('Are you sure you want to delete this attachment?');"
+                                               style="color: #dc2626; text-decoration: none; font-size: 0.75rem; margin-left: 1rem;">
+                                                Remove
+                                            </a>
+                                        </li>
+                                    {% endfor %}
+                                </ul>
+                            </div>
+                        {% endif %}
+                    </div>
+                </div>
+                {% endwith %}
+            {% empty %}
+                <p class="text-muted">No items available in this block.</p>
+            {% endfor %}
+
+            {% if items_with_responses %}
+                <div style="margin-top: 2rem;">
+                    <button type="submit" class="btn" style="width: 100%;">Save & Continue</button>
+                </div>
+            {% endif %}
+        </form>
+    </div>
+{% endblock %}

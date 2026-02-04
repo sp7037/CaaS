@@ -1,0 +1,14 @@
+{% extends "compliance/base.html" %}
+
+{% block title %}Thank You – CaaS{% endblock %}
+
+{% block header_title %}Thank You{% endblock %}
+
+{% block content %}
+    <div class="card">
+        <p style="font-size: 1.125rem; margin-bottom: 1.5rem;">
+            Your request for a free call back has been saved. We'll get in touch with you shortly.
+        </p>
+        <a href="{% url 'compliance:case_list' %}" class="btn" style="display: inline-block;">Go to Dashboard</a>
+    </div>
+{% endblock %}
